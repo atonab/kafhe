@@ -1,0 +1,10 @@
+[package]
+name = "kafhe"
+version = "1.0.0"
+edition = "2024"
+
+[dependencies]
+anyhow = "1.0"
+ksni = "0.2"
+tokio = { version = "1.40", features = ["full"] }
+zbus = { version = "4.4", default-features = false, features = ["tokio"] }
