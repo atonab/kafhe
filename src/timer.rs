@@ -15,6 +15,8 @@ pub struct Timer {
     pub seconds: u8,
 }
 
+const MAX_MINUTES: u32 = 7 * 24 * 60; // Límite máximo: 1 semana (10,080 min)
+
 impl Timer {
     pub fn new() -> Self {
         Self {
@@ -27,13 +29,15 @@ impl Timer {
         }
     }
 
-    pub fn start_minutes(&mut self, total_minutes: u32) {
+    pub fn start_minutes(&mut self, requested_minutes: u32) {
+        let clamped = requested_minutes.clamp(1, MAX_MINUTES);
         self.mode = TimerMode::Countdown;
-        let total_days = total_minutes / (60 * 24);
+
+        let total_days = clamped / (60 * 24);
         self.weeks = (total_days / 7) as u8;
         self.days = (total_days % 7) as u8;
-        self.hours = ((total_minutes / 60) % 24) as u8;
-        self.minutes = (total_minutes % 60) as u8;
+        self.hours = ((clamped / 60) % 24) as u8;
+        self.minutes = (clamped % 60) as u8;
         self.seconds = 0;
     }
 
@@ -51,7 +55,7 @@ impl Timer {
         self.seconds = 0;
     }
 
-    /// Avanza 1 segundo. Devuelve `true` si el temporizador acaba de llegar a 00:00.
+    /// Avanza 1 segundo. Devuelve `true` si llegó a cero.
     pub fn tick(&mut self) -> bool {
         if self.mode != TimerMode::Countdown {
             return false;
@@ -92,28 +96,29 @@ impl Timer {
             return false;
         }
 
-        // Llegó a cero
         self.stop();
         true
     }
 
     pub fn status_text(&self) -> String {
         match self.mode {
-            TimerMode::Inactive => "Inactivo (suspensión permitida)".to_string(),
-            TimerMode::Indefinite => "☕ Activo: Indefinido".to_string(),
+            TimerMode::Inactive => "Inactivo".to_string(),
+            TimerMode::Indefinite => "Activo: Indefinido".to_string(),
             TimerMode::Countdown => {
-                if self.weeks > 0 || self.days > 0 {
+                if self.weeks > 0 {
                     format!(
-                        "☕ {}w {}d {:02}:{:02}:{:02}",
+                        "{}w {}d {:02}:{:02}:{:02}",
                         self.weeks, self.days, self.hours, self.minutes, self.seconds
                     )
-                } else if self.hours > 0 {
+                } else if self.days > 0 {
                     format!(
-                        "☕ {:02}:{:02}:{:02}",
-                        self.hours, self.minutes, self.seconds
+                        "{}d {:02}:{:02}:{:02}",
+                        self.days, self.hours, self.minutes, self.seconds
                     )
+                } else if self.hours > 0 {
+                    format!("{:02}:{:02}:{:02}", self.hours, self.minutes, self.seconds)
                 } else {
-                    format!("☕ {:02}:{:02}", self.minutes, self.seconds)
+                    format!("{:02}:{:02}", self.minutes, self.seconds)
                 }
             }
         }
