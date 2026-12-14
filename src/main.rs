@@ -149,7 +149,7 @@ async fn main() -> Result<()> {
                                     "--title",
                                     "Kafhe",
                                     "--inputbox",
-                                    "Minutos a bloquear (máx. 10080 = 1 semana):",
+                                    "Minutos:",
                                     "45",
                                 ])
                                 .output()
