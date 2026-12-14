@@ -18,8 +18,6 @@ fn socket_path() -> PathBuf {
     PathBuf::from(runtime_dir).join("kafhe.sock")
 }
 
-/// Parsea argumentos de terminal como:
-/// `kafhe 30 mins`, `kafhe 45`, `kafhe 2 hours`, `kafhe stop`, `kafhe indefinido`, `kafhe status`
 fn parse_cli_args(args: &[String]) -> Option<String> {
     if args.is_empty() {
         return None;
@@ -44,7 +42,7 @@ fn parse_cli_args(args: &[String]) -> Option<String> {
                     "w" | "sem" | "semana" | "semanas" | "week" | "weeks" => {
                         num.saturating_mul(60 * 24 * 7)
                     }
-                    _ => num, // Por defecto minutos ("m", "min", "mins", "minutos", o sin unidad)
+                    _ => num,
                 };
                 Some(format!("MINS:{mins}"))
             } else {
@@ -70,14 +68,12 @@ async fn send_ipc_command(cmd_line: &str) -> Result<String> {
 async fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
 
-    // Modo cliente CLI si se pasaron argumentos
     if let Some(cli_cmd) = parse_cli_args(&args) {
         if let Ok(resp) = send_ipc_command(&cli_cmd).await {
             println!("{resp}");
             return Ok(());
         }
 
-        // Si el daemon no estaba corriendo y pediste activar algo, lo lanzamos en segundo plano
         if cli_cmd.starts_with("MINS:") || cli_cmd == "INDEFINITE" {
             let exe = std::env::current_exe()?;
             std::process::Command::new(exe)
@@ -99,10 +95,8 @@ async fn main() -> Result<()> {
         return Ok(());
     }
 
-    // Modo Daemon (Bandeja del sistema + servidor Unix Socket)
     let sock_path = socket_path();
     if sock_path.exists() {
-        // Si ya hay una instancia viva, salimos sin duplicar icono
         if send_ipc_command("STATUS").await.is_ok() {
             eprintln!("Kafhe ya está corriendo en la bandeja del sistema.");
             return Ok(());
@@ -130,7 +124,6 @@ async fn main() -> Result<()> {
 
     loop {
         tokio::select! {
-            // 1. Comandos desde la bandeja o kdialog
             Some(cmd) = rx.recv() => {
                 match cmd {
                     TrayCommand::StartMinutes(mins) => {
@@ -149,20 +142,20 @@ async fn main() -> Result<()> {
                                     "--title",
                                     "Kafhe",
                                     "--inputbox",
-                                    "Minutos:",
+                                    "Minutos a bloquear (máx. 10080 = 1 semana):",
                                     "45",
                                 ])
                                 .output()
                                 .await;
 
-                            if let Ok(out) = output {
-                                if out.status.success() {
-                                    let text = String::from_utf8_lossy(&out.stdout);
-                                    if let Ok(mins) = text.trim().parse::<u32>() {
-                                        if mins > 0 {
-                                            let _ = tx_clone.send(TrayCommand::StartMinutes(mins));
-                                        }
-                                    }
+                            if let Ok(out) = output
+                                && out.status.success()
+                            {
+                                let text = String::from_utf8_lossy(&out.stdout);
+                                if let Ok(mins) = text.trim().parse::<u32>()
+                                    && mins > 0
+                                {
+                                    let _ = tx_clone.send(TrayCommand::StartMinutes(mins));
                                 }
                             }
                         });
@@ -179,7 +172,6 @@ async fn main() -> Result<()> {
                 sync_tray(&tray_handle, &timer);
             }
 
-            // 2. Comandos desde CLI (`kafhe 30 mins`, `kafhe stop`, etc.)
             Ok((mut stream, _)) = listener.accept() => {
                 let mut reader = BufReader::new(&mut stream);
                 let mut line = String::new();
@@ -213,7 +205,6 @@ async fn main() -> Result<()> {
                 }
             }
 
-            // 3. Reloj de 1 segundo
             _ = ticker.tick() => {
                 if timer.mode == TimerMode::Countdown {
                     if timer.tick() {

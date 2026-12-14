@@ -21,7 +21,6 @@ impl ksni::Tray for KafheTray {
         "kafhe-inhibitor".into()
     }
 
-    // Siempre Active + title fijo = KDE Plasma nunca lo mueve de posición
     fn status(&self) -> ksni::Status {
         ksni::Status::Active
     }
@@ -127,32 +126,22 @@ impl ksni::Tray for KafheTray {
     }
 }
 
-/// Renderiza una taza minimalista de 24x24 con anti-aliasing (supersampling 4x4)
 fn render_smooth_cup_icon(active: bool) -> ksni::Icon {
     let size = 24usize;
     let mut data = vec![0u8; size * size * 4];
 
     let (r, g, b, base_alpha) = if !active {
-        (0x88u8, 0x88u8, 0x88u8, 0.55f32) // Gris suave cuando está inactivo
+        (0x88u8, 0x88u8, 0x88u8, 0.55f32)
     } else if is_kde_dark_theme() {
-        (0xFFu8, 0xFFu8, 0xFFu8, 1.0f32) // Blanco puro en tema oscuro
+        (0xFFu8, 0xFFu8, 0xFFu8, 1.0f32)
     } else {
-        (0x18u8, 0x18u8, 0x1Bu8, 1.0f32) // Negro en tema claro
+        (0x18u8, 0x18u8, 0x1Bu8, 1.0f32)
     };
 
-    // Evaluador geométrico (SDF) en coordenadas normalizadas [0.0, 24.0]
     let inside_shape = |x: f32, y: f32| -> bool {
-        // 1. Cuerpo de la taza: rectángulo redondeado en la base (x: 4..16, y: 8..18)
-        let in_cup = if x >= 4.0 && x <= 16.0 && y >= 8.0 && y <= 18.0 {
+        let in_cup = if (4.0..=16.0).contains(&x) && (8.0..=18.0).contains(&y) {
             if y > 14.0 {
-                // Esquinas inferiores redondeadas (radio 4)
-                let cx = if x < 8.0 {
-                    8.0
-                } else if x > 12.0 {
-                    12.0
-                } else {
-                    x
-                };
+                let cx = x.clamp(8.0, 12.0);
                 let cy = 14.0;
                 ((x - cx).powi(2) + (y - cy).powi(2)) <= 16.0
             } else {
@@ -162,24 +151,20 @@ fn render_smooth_cup_icon(active: bool) -> ksni::Icon {
             false
         };
 
-        // 2. Asa derecha en forma de anillo (centro: 16.0, 12.5, radio ext 3.5, int 1.8)
         let dx_h = x - 16.0;
         let dy_h = y - 12.5;
         let dist_h = (dx_h * dx_h + dy_h * dy_h).sqrt();
-        let in_handle = x >= 16.0 && dist_h <= 3.5 && dist_h >= 1.8;
+        let in_handle = x >= 16.0 && (1.8..=3.5).contains(&dist_h);
 
-        // 3. Platillo inferior (x: 3..17, y: 19.3..20.8)
-        let in_saucer = x >= 3.0 && x <= 17.0 && y >= 19.3 && y <= 20.8;
+        let in_saucer = (3.0..=17.0).contains(&x) && (19.3..=20.8).contains(&y);
 
-        // 4. Líneas de vapor curvas (solo visibles o más marcadas)
-        let steam1 = (y >= 3.0 && y <= 6.5) && (x - (7.0 + (y * 0.9).sin() * 0.6)).abs() <= 0.65;
-        let steam2 = (y >= 2.5 && y <= 6.5) && (x - (10.0 + (y * 0.9).sin() * 0.6)).abs() <= 0.65;
-        let steam3 = (y >= 3.0 && y <= 6.5) && (x - (13.0 + (y * 0.9).sin() * 0.6)).abs() <= 0.65;
+        let steam1 = (3.0..=6.5).contains(&y) && (x - (7.0 + (y * 0.9).sin() * 0.6)).abs() <= 0.65;
+        let steam2 = (2.5..=6.5).contains(&y) && (x - (10.0 + (y * 0.9).sin() * 0.6)).abs() <= 0.65;
+        let steam3 = (3.0..=6.5).contains(&y) && (x - (13.0 + (y * 0.9).sin() * 0.6)).abs() <= 0.65;
 
         in_cup || in_handle || in_saucer || steam1 || steam2 || steam3
     };
 
-    // Supersampling 4x4 por píxel para bordes completamente lisos
     for py in 0..size {
         for px in 0..size {
             let mut hits = 0u32;
