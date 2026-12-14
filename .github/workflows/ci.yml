@@ -1,39 +1,42 @@
 name: Kafhe CI
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+    push:
+        branches: [main]
+    pull_request:
+        branches: [main]
 
 env:
-  CARGO_TERM_COLOR: always
+    CARGO_TERM_COLOR: always
 
 jobs:
-  check:
-    name: Format, Lint & Build
-    runs-on: ubuntu-latest
+    check:
+        name: Format, Lint & Build
+        runs-on: ubuntu-latest
 
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v4
 
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
+            - name: Install system dependencies
+              run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
 
-      - name: Cache Cargo dependencies
-        uses: Swatinem/rust-cache@v2
+            - name: Install Rust toolchain
+              uses: dtolnay/rust-toolchain@stable
+              with:
+                  components: rustfmt, clippy
 
-      - name: Check code formatting
-        run: cargo fmt --all -- --check
+            - name: Cache Cargo dependencies
+              uses: Swatinem/rust-cache@v2
 
-      - name: Run Clippy linter
-        run: cargo clippy --all-targets -- -D warnings
+            - name: Check code formatting
+              run: cargo fmt --all -- --check
 
-      - name: Run unit tests
-        run: cargo test --locked
+            - name: Run Clippy linter
+              run: cargo clippy --all-targets -- -D warnings
 
-      - name: Verify release build
-        run: cargo build --release --locked
+            - name: Run unit tests
+              run: cargo test --locked
+
+            - name: Verify release build
+              run: cargo build --release --locked
