@@ -45,7 +45,7 @@ Instead of spawning background shell commands, `kafhe` communicates directly wit
 Install the latest release binary into `~/.local/bin/kafhe`:
 
 ```bash
-curl -fsSL [https://raw.githubusercontent.com/atonab/kafhe/main/install.sh](https://raw.githubusercontent.com/atonab/kafhe/main/install.sh) | sh
+curl -fsSL https://raw.githubusercontent.com/atonab/kafhe/main/install.sh | sh
 ```
 
 Ensure `~/.local/bin` is included in your shell `PATH`.

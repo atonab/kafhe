@@ -45,7 +45,7 @@ En lugar de ejecutar comandos externos en segundo plano, `kafhe` se comunica dir
 Instala el binario más reciente en `~/.local/bin/kafhe`:
 
 ```bash
-curl -fsSL [https://raw.githubusercontent.com/atonab/kafhe/main/install.sh](https://raw.githubusercontent.com/atonab/kafhe/main/install.sh) | sh
+curl -fsSL https://raw.githubusercontent.com/atonab/kafhe/main/install.sh | sh
 ```
 
 Asegúrate de que `~/.local/bin` esté incluido en el `PATH` de tu terminal.
