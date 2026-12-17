@@ -1,4 +1,4 @@
-printf '%s\n' '#!/bin/sh
+#!/bin/sh
 set -eu
 
 REPO="atonab/kafhe"
