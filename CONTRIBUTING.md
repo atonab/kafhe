@@ -43,4 +43,4 @@ Before submitting a pull request, verify:
 
 - Keep pull requests focused on a single issue or feature.
 - Write clear, concise commit messages describing what changed and why.
-- By submitting a contribution, you agree that your changes will be dedicated to the public domain under [The Unlicense](LICENSE).
+- By submitting a contribution, you agree that your changes will be licensed under the [MIT License](LICENSE).

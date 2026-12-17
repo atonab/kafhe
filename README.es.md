@@ -11,7 +11,9 @@
 [![Protocol](https://img.shields.io/badge/Tray-StatusNotifierItem-1d99f3?logo=kde&logoColor=white)](https://specifications.freedesktop.org/status-notifier-spec/latest/)
 [![Display](https://img.shields.io/badge/Display-Wayland_%7C_X11-ffbc00?logo=wayland&logoColor=black)](https://wayland.freedesktop.org/)
 
-> Documentación: [English](README.md) · [Español](README.es.md) · [Contributing](CONTRIBUTING.md) · [Guía de Contribución](CONTRIBUTING.es.md)
+> Documentación: [English](README.md) · [Español](README.es.md) · [Descargar](https://github.com/atonab/kafhe/releases/latest) · [Contributing](CONTRIBUTING.md) · [Guía de Contribución](CONTRIBUTING.es.md)
+
+[![Download](https://img.shields.io/badge/Download-Latest_Release-2ea44f?logo=github&logoColor=white)](https://github.com/atonab/kafhe/releases/latest)
 
 ---
 
@@ -38,9 +40,28 @@ En lugar de ejecutar comandos externos en segundo plano, `kafhe` se comunica dir
 
 ## Instalación
 
+### Instalación Rápida (`curl`)
+
+Instala el binario más reciente en `~/.local/bin/kafhe`:
+
+```bash
+curl -fsSL [https://raw.githubusercontent.com/atonab/kafhe/main/install.sh](https://raw.githubusercontent.com/atonab/kafhe/main/install.sh) | sh
+```
+
+Asegúrate de que `~/.local/bin` esté incluido en el `PATH` de tu terminal.
+
+### AppImage
+
+Descarga `kafhe-x86_64.AppImage` desde la página de [Releases](https://github.com/atonab/kafhe/releases/latest), dale permisos de ejecución y ábrelo directamente:
+
+```bash
+chmod +x kafhe-x86_64.AppImage
+./kafhe-x86_64.AppImage
+```
+
 ### Binario Precompilado
 
-Descarga el ejecutable `kafhe-linux-x86_64` más reciente desde la página de [Releases](https://github.com/atonab/kafhe/releases) y colócalo en tu `PATH`:
+Descarga `kafhe-linux-x86_64` desde la página de [Releases](https://github.com/atonab/kafhe/releases/latest) y colócalo en tu `PATH`:
 
 ```bash
 chmod +x kafhe-linux-x86_64
@@ -50,13 +71,11 @@ install -Dm755 kafhe-linux-x86_64 ~/.local/bin/kafhe
 ### Compilar desde Código Fuente
 
 ```bash
-git clone https://github.com/atonab/kafhe.git
+git clone [https://github.com/atonab/kafhe.git](https://github.com/atonab/kafhe.git)
 cd kafhe
 cargo build --release --locked
 install -Dm755 target/release/kafhe ~/.local/bin/kafhe
 ```
-
-Asegúrate de que `~/.local/bin` esté incluido en el `PATH` de tu terminal.
 
 ## Uso
 
@@ -118,4 +137,4 @@ Las contribuciones son bienvenidas. Revisa [CONTRIBUTING.es.md](CONTRIBUTING.es.
 
 ## Licencia
 
-Este proyecto se publica en el dominio público bajo [The Unlicense](LICENSE).
+Este proyecto está licenciado bajo la [Licencia MIT](LICENSE).

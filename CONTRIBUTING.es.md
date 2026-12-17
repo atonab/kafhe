@@ -43,4 +43,4 @@ Antes de abrir un pull request, comprueba:
 
 - Mantén cada pull request enfocado en un único problema o funcionalidad.
 - Redacta mensajes de commit claros y concisos describiendo qué cambió y por qué.
-- Al enviar una contribución, aceptas que tus cambios queden dedicados al dominio público bajo [The Unlicense](LICENSE).
+- Al enviar una contribución, aceptas que tus cambios queden licenciados bajo la [Licencia MIT](LICENSE).
