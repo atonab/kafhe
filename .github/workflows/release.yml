@@ -9,7 +9,7 @@ env:
 
 jobs:
     release:
-        name: Build & Publish Linux Binary
+        name: Build & Publish Linux Binary + AppImage
         runs-on: ubuntu-latest
         permissions:
             contents: write
@@ -19,7 +19,7 @@ jobs:
               uses: actions/checkout@v4
 
             - name: Install system dependencies
-              run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
+              run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config libfuse2 python3-pil
 
             - name: Install Rust toolchain
               uses: dtolnay/rust-toolchain@stable
@@ -33,12 +33,57 @@ jobs:
             - name: Strip debug symbols
               run: strip target/release/kafhe
 
-            - name: Package release binary
+            - name: Package raw binary
               run: cp target/release/kafhe kafhe-linux-x86_64
+
+            - name: Build AppImage
+              run: |
+                  mkdir -p AppDir/usr/bin
+
+                  # 1. Copiar ejecutable
+                  cp target/release/kafhe AppDir/usr/bin/kafhe
+
+                  # 2. Crear punto de entrada AppRun
+                  cat << 'EOF' > AppDir/AppRun
+                  #!/bin/sh
+                  HERE="$(dirname "$(readlink -f "${0}")")"
+                  exec "${HERE}/usr/bin/kafhe" "$@"
+                  EOF
+                  chmod +x AppDir/AppRun
+
+                  # 3. Crear lanzador .desktop requerido por AppImage
+                  cat << 'EOF' > AppDir/kafhe.desktop
+                  [Desktop Entry]
+                  Type=Application
+                  Name=Kafhe
+                  Comment=Inhibit system sleep and idle states via systemd-logind D-Bus
+                  Exec=kafhe
+                  Icon=kafhe
+                  Categories=Utility;System;
+                  Terminal=false
+                  EOF
+
+                  # 4. Generar icono PNG de 64x64 requerido por appimagetool
+                  python3 -c '
+                  from PIL import Image, ImageDraw
+                  img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+                  d = ImageDraw.Draw(img)
+                  d.rounded_rectangle([12, 22, 44, 50], radius=8, fill=(255, 255, 255, 255))
+                  d.arc([40, 26, 54, 42], start=270, end=90, fill=(255, 255, 255, 255), width=4)
+                  d.rectangle([10, 53, 46, 57], fill=(255, 255, 255, 255))
+                  img.save("AppDir/kafhe.png")
+                  '
+
+                  # 5. Descargar appimagetool y empaquetar
+                  wget -q https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage
+                  chmod +x appimagetool-x86_64.AppImage
+                  ARCH=x86_64 ./appimagetool-x86_64.AppImage --appimage-extract-and-run AppDir kafhe-x86_64.AppImage
 
             - name: Create GitHub Release
               uses: softprops/action-gh-release@v2
               with:
-                  files: kafhe-linux-x86_64
+                  files: |
+                      kafhe-linux-x86_64
+                      kafhe-x86_64.AppImage
                   target_commitish: main
                   generate_release_notes: true
