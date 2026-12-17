@@ -21,4 +21,3 @@ fi
 chmod +x "${INSTALL_DIR}/kafhe"
 echo "Installed kafhe to ${INSTALL_DIR}/kafhe"
 echo "Make sure ${INSTALL_DIR} is in your PATH."' > install.sh
-and chmod +x install.sh
