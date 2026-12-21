@@ -1,4 +1,6 @@
 use ksni::menu::{MenuItem, StandardItem};
+use std::fs;
+use std::path::PathBuf;
 use tokio::sync::mpsc::UnboundedSender;
 
 #[derive(Debug, Clone)]
@@ -122,6 +124,16 @@ impl ksni::Tray for KafheTray {
                 ..Default::default()
             }
             .into(),
+            MenuItem::Separator,
+            ksni::menu::CheckmarkItem {
+                label: "Iniciar con sistema".into(),
+                checked: is_autostart_enabled(),
+                activate: Box::new(|_| {
+                    let _ = toggle_autostart();
+                }),
+                ..Default::default()
+            }
+            .into(),
         ]
     }
 }
@@ -205,4 +217,52 @@ fn is_kde_dark_theme() -> bool {
         }
     }
     true
+}
+
+fn autostart_path() -> Option<PathBuf> {
+    let config_dir = std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;
+    Some(config_dir.join("autostart").join("kafhe.desktop"))
+}
+
+fn is_autostart_enabled() -> bool {
+    autostart_path().map(|p| p.exists()).unwrap_or(false)
+}
+
+fn toggle_autostart() -> Result<bool, std::io::Error> {
+    let path = autostart_path().ok_or_else(|| {
+        std::io::Error::new(
+            std::io::ErrorKind::NotFound,
+            "HOME / XDG_CONFIG_HOME not set",
+        )
+    })?;
+
+    if path.exists() {
+        fs::remove_file(path)?;
+        return Ok(false);
+    }
+
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+
+    // Usa APPIMAGE si se ejecuta desde un AppImage; si no, la ruta del binario actual
+    let exec_path = std::env::var("APPIMAGE")
+        .or_else(|_| std::env::current_exe().map(|p| p.to_string_lossy().into_owned()))
+        .map_err(std::io::Error::other)?;
+
+    let desktop_entry = format!(
+        "[Desktop Entry]\n\
+         Type=Application\n\
+         Name=Kafhe\n\
+         Comment=Inhibit system sleep and idle states via systemd-logind D-Bus\n\
+         Exec={}\n\
+         Terminal=false\n\
+         StartupNotify=false\n",
+        exec_path
+    );
+
+    fs::write(path, desktop_entry)?;
+    Ok(true)
 }
