@@ -803,7 +803,7 @@ dependencies = [
 
 [[package]]
 name = "kafhe"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -811,7 +811,6 @@ dependencies = [
  "reqwest",
  "serde_json",
  "sha2",
- "thiserror 1.0.69",
  "tokio",
  "zbus",
 ]

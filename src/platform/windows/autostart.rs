@@ -17,7 +17,7 @@ const ERROR_SUCCESS: u32 = 0;
 const ERROR_FILE_NOT_FOUND: u32 = 2;
 
 #[link(name = "advapi32", kind = "dylib")]
-extern "system" {
+unsafe extern "system" {
     fn RegOpenKeyExW(
         hkey: usize,
         subkey: *const u16,
@@ -106,7 +106,9 @@ impl Autostart for DesktopAutostart {
             return Ok(false);
         }
 
-        let data = self.exec_path.encode_wide().collect::<Vec<u16>>();
+        let data = std::ffi::OsStr::new(&self.exec_path)
+            .encode_wide()
+            .collect::<Vec<u16>>();
         let data_size = (data.len() * std::mem::size_of::<u16>()) as u32;
         let status = unsafe {
             RegSetValueExW(

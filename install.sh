@@ -11,6 +11,9 @@ SCRIPT_DIR="$(dirname "$0")"
 LINUX_SH="${SCRIPT_DIR}/scripts/linux.sh"
 REMOTE_BASE="https://raw.githubusercontent.com/atonab/kafhe/main"
 
+# Mensaje de respaldo mínimo si no hay descargador disponible.
+MSG_ERR_NO_DOWNLOADER="Error: se requiere curl o wget."
+
 fetch_remote() {
     # $1 = ruta remota, $2 = destino local
     if command -v curl >/dev/null 2>&1; then
@@ -18,7 +21,7 @@ fetch_remote() {
     elif command -v wget >/dev/null 2>&1; then
         wget -qO "$2" "$1"
     else
-        echo "Error: se requiere curl o wget." >&2
+        echo "${MSG_ERR_NO_DOWNLOADER}" >&2
         exit 1
     fi
 }

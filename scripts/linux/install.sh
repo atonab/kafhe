@@ -4,8 +4,6 @@ set -eu
 # Instalador de kafhe para Linux.
 # Descarga en /tmp, verifica SHA256SUMS si existe e instala atómicamente en ~/.local/bin/kafhe.
 
-. "$(dirname "$0")/../locales/${LANG_CODE:-es}.sh"
-
 REPO="atonab/kafhe"
 ASSET="kafhe-linux-x86_64"
 INSTALL_DIR="${HOME}/.local/bin"
@@ -14,6 +12,16 @@ BASE_URL="https://github.com/${REPO}/releases/latest/download"
 TMP_DIR="$(mktemp -d)"
 
 trap 'rm -rf "${TMP_DIR}"' EXIT
+
+# Cargar locale con set +u para evitar errores de variable no definida
+# si los mensajes interpolan variables definidas más abajo.
+LOCALE_FILE="${LOCALE_SRC:-$(dirname "$0")/../locales/${LANG_CODE:-es}.sh}"
+if [ ! -f "${LOCALE_FILE}" ]; then
+    LOCALE_FILE="$(dirname "$0")/locales/${LANG_CODE:-es}.sh"
+fi
+set +u
+. "${LOCALE_FILE}"
+set -u
 
 download() {
     if command -v curl >/dev/null 2>&1; then

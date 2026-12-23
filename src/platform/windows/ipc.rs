@@ -1,4 +1,4 @@
-use std::io::{self, Read, Write};
+use std::io::{self, Write};
 use std::os::windows::io::{AsRawHandle, FromRawHandle, RawHandle};
 use std::path::PathBuf;
 use std::ptr;
@@ -25,7 +25,7 @@ const ERROR_MORE_DATA: u32 = 234;
 const INVALID_HANDLE_VALUE: RawHandle = -1isize as RawHandle;
 
 #[link(name = "kernel32", kind = "dylib")]
-extern "system" {
+unsafe extern "system" {
     fn CreateNamedPipeW(
         name: *const u16,
         open_mode: u32,

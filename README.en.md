@@ -7,7 +7,7 @@
 [![License](https://img.shields.io/github/license/atonab/kafhe?color=4c1)](LICENSE)
 [![Rust](https://img.shields.io/badge/Rust-2024_Edition-000000?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 
-[![Linux](https://img.shields.io/badge/Linux-systemd--logind_D-Bus-2b5b84?logo=linux&logoColor=white)](https://www.freedesktop.org/wiki/Software/systemd/inhibit/)
+[![Linux](https://img.shields.io/badge/Linux-systemd--logind_D--Bus-2b5b84?logo=linux&logoColor=white)](https://www.freedesktop.org/wiki/Software/systemd/inhibit/)
 [![Windows](https://img.shields.io/badge/Windows-SetThreadExecutionState-0078d6?logo=windows&logoColor=white)](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-setthreadexecutionstate)
 [![Protocol](https://img.shields.io/badge/Tray-StatusNotifierItem-1d99f3?logo=kde&logoColor=white)](https://specifications.freedesktop.org/status-notifier-spec/latest/)
 [![Display](https://img.shields.io/badge/Display-Wayland_%7C_X11-ffbc00?logo=wayland&logoColor=black)](https://wayland.freedesktop.org/)

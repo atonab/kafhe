@@ -6,7 +6,7 @@ const ES_SYSTEM_REQUIRED: u32 = 0x00000001;
 const ES_DISPLAY_REQUIRED: u32 = 0x00000002;
 
 #[link(name = "kernel32", kind = "dylib")]
-extern "system" {
+unsafe extern "system" {
     fn SetThreadExecutionState(es_flags: u32) -> u32;
 }
 

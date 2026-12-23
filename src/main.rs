@@ -17,6 +17,10 @@ use core::ports::{Autostart, DaemonListener, IpcTransport};
 use core::timer::Timer;
 use i18n::{messages, timer_status_text};
 use platform::{DesktopAutostart, PlatformDaemonListener, PlatformIpcTransport, SleepInhibitor};
+
+#[cfg(target_os = "linux")]
+use ksni::Handle as KsniHandle;
+#[cfg(target_os = "linux")]
 use tray::KafheTray;
 
 fn socket_path() -> PathBuf {
@@ -82,7 +86,7 @@ async fn run_daemon() -> Result<()> {
     let (tx, mut rx) = mpsc::unbounded_channel::<Command>();
 
     #[cfg(target_os = "linux")]
-    let tray_handle = {
+    let tray_handle: KsniHandle<KafheTray> = {
         let autostart: Box<dyn Autostart> = Box::new(DesktopAutostart::new(
             std::env::current_exe()?.to_string_lossy().into_owned(),
         ));
@@ -91,6 +95,8 @@ async fn run_daemon() -> Result<()> {
         tray_service.spawn();
         tray_handle
     };
+    #[cfg(target_os = "windows")]
+    let tray_handle: () = ();
 
     let mut ticker = tokio::time::interval(Duration::from_secs(1));
 
@@ -142,6 +148,7 @@ async fn run_daemon() -> Result<()> {
                     }
                     Command::Status => {}
                 }
+                #[cfg(target_os = "linux")]
                 sync_tray(&tray_handle, &timer);
             }
 
@@ -176,6 +183,7 @@ async fn run_daemon() -> Result<()> {
                         }
                     }
 
+                    #[cfg(target_os = "linux")]
                     sync_tray(&tray_handle, &timer);
                     let status = timer_status_text(
                         timer.mode,
@@ -199,6 +207,7 @@ async fn run_daemon() -> Result<()> {
                     if timer.tick() {
                         inhibitor.unlock();
                     }
+                    #[cfg(target_os = "linux")]
                     sync_tray(&tray_handle, &timer);
                 }
             }
@@ -229,7 +238,7 @@ fn parse_ipc_message(msg: &str) -> Option<Command> {
 }
 
 #[cfg(target_os = "linux")]
-fn sync_tray(handle: &ksni::Handle<KafheTray>, timer: &Timer) {
+fn sync_tray(handle: &KsniHandle<KafheTray>, timer: &Timer) {
     let active = timer.is_active();
     let status = timer_status_text(
         timer.mode,
