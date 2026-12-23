@@ -10,8 +10,8 @@ env:
     CARGO_TERM_COLOR: always
 
 jobs:
-    check:
-        name: Format, Lint & Build
+    check-linux:
+        name: Format, Lint & Build (Linux)
         runs-on: ubuntu-latest
 
         steps:
@@ -33,10 +33,36 @@ jobs:
               run: cargo fmt --all -- --check
 
             - name: Run Clippy linter
-              run: cargo clippy --all-targets -- -D warnings
+              run: cargo clippy --all-targets --all-features -- -D warnings
 
             - name: Run unit tests
               run: cargo test --locked
 
             - name: Verify release build
               run: cargo build --release --locked
+
+    check-windows:
+        name: Check (Windows)
+        runs-on: windows-latest
+
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v4
+
+            - name: Install Rust toolchain
+              uses: dtolnay/rust-toolchain@stable
+              with:
+                  target: x86_64-pc-windows-gnu
+                  components: rustfmt, clippy
+
+            - name: Cache Cargo dependencies
+              uses: Swatinem/rust-cache@v2
+
+            - name: Check code formatting
+              run: cargo fmt --all -- --check
+
+            - name: Run Clippy linter
+              run: cargo clippy --all-targets --all-features -- -D warnings
+
+            - name: Verify Windows build (check only)
+              run: cargo check --release --locked --target x86_64-pc-windows-gnu

@@ -1,124 +1,96 @@
-mod inhibitor;
-mod timer;
+mod cli;
+mod core;
+mod i18n;
+mod platform;
+
+#[cfg(target_os = "linux")]
 mod tray;
 
 use anyhow::Result;
-use inhibitor::SleepInhibitor;
-use ksni::TrayService;
 use std::path::PathBuf;
 use std::time::Duration;
-use timer::{Timer, TimerMode};
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-use tokio::net::{UnixListener, UnixStream};
 use tokio::sync::mpsc;
-use tray::{KafheTray, TrayCommand};
+
+use cli::{CliAction, SelfManageCommand};
+use core::command::Command;
+use core::ports::{Autostart, DaemonListener, IpcTransport};
+use core::timer::Timer;
+use i18n::{messages, timer_status_text};
+use platform::{DesktopAutostart, PlatformDaemonListener, PlatformIpcTransport, SleepInhibitor};
+use tray::KafheTray;
 
 fn socket_path() -> PathBuf {
-    let runtime_dir = std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| "/tmp".to_string());
-    PathBuf::from(runtime_dir).join("kafhe.sock")
-}
-
-fn parse_cli_args(args: &[String]) -> Option<String> {
-    if args.is_empty() {
-        return None;
+    #[cfg(target_os = "linux")]
+    {
+        let runtime_dir = std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| "/tmp".to_string());
+        PathBuf::from(runtime_dir).join("kafhe.sock")
     }
-
-    let first = args[0].to_lowercase();
-    match first.as_str() {
-        "stop" | "off" | "desactivar" => Some("STOP".to_string()),
-        "indefinite" | "indefinido" | "on" => Some("INDEFINITE".to_string()),
-        "status" | "estado" => Some("STATUS".to_string()),
-        "quit" | "salir" => Some("QUIT".to_string()),
-        _ => {
-            if let Ok(num) = first.parse::<u32>() {
-                let unit = args.get(1).map(|s| s.to_lowercase()).unwrap_or_default();
-                let mins = match unit.as_str() {
-                    "h" | "hr" | "hrs" | "hora" | "horas" | "hour" | "hours" => {
-                        num.saturating_mul(60)
-                    }
-                    "d" | "dia" | "dias" | "día" | "días" | "day" | "days" => {
-                        num.saturating_mul(60 * 24)
-                    }
-                    "w" | "sem" | "semana" | "semanas" | "week" | "weeks" => {
-                        num.saturating_mul(60 * 24 * 7)
-                    }
-                    _ => num,
-                };
-                Some(format!("MINS:{mins}"))
-            } else {
-                eprintln!("Uso: kafhe [minutos | X mins | X horas | indefinido | stop | status]");
-                std::process::exit(1);
-            }
-        }
+    #[cfg(target_os = "windows")]
+    {
+        PathBuf::from(r"\\.\pipe\kafhe")
     }
 }
 
-async fn send_ipc_command(cmd_line: &str) -> Result<String> {
+async fn send_ipc_command(cmd: &Command) -> Result<String> {
     let path = socket_path();
-    let mut stream = UnixStream::connect(&path).await?;
-    stream.write_all(format!("{cmd_line}\n").as_bytes()).await?;
-
-    let mut reader = BufReader::new(stream);
-    let mut response = String::new();
-    reader.read_line(&mut response).await?;
-    Ok(response.trim().to_string())
+    let transport = PlatformIpcTransport::new(path);
+    transport
+        .send(cmd)
+        .await
+        .map_err(|e| anyhow::anyhow!("{e}"))
 }
 
-#[tokio::main]
-async fn main() -> Result<()> {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+async fn run_self_manage(action: SelfManageCommand) -> Result<()> {
+    match action {
+        SelfManageCommand::Update => cli::self_manage::update()
+            .await
+            .map_err(|e| anyhow::anyhow!("{e}")),
+        SelfManageCommand::Uninstall => cli::self_manage::uninstall()
+            .await
+            .map_err(|e| anyhow::anyhow!("{e}")),
+    }
+}
 
-    if let Some(cli_cmd) = parse_cli_args(&args) {
-        if let Ok(resp) = send_ipc_command(&cli_cmd).await {
-            println!("{resp}");
-            return Ok(());
-        }
+async fn run_daemon() -> Result<()> {
+    let m = messages();
+    let path = socket_path();
 
-        if cli_cmd.starts_with("MINS:") || cli_cmd == "INDEFINITE" {
-            let exe = std::env::current_exe()?;
-            std::process::Command::new(exe)
-                .stdin(std::process::Stdio::null())
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .spawn()?;
-
-            for _ in 0..20 {
-                tokio::time::sleep(Duration::from_millis(50)).await;
-                if let Ok(resp) = send_ipc_command(&cli_cmd).await {
-                    println!("{resp}");
-                    return Ok(());
-                }
+    #[cfg(target_os = "linux")]
+    {
+        if path.exists() {
+            if send_ipc_command(&Command::Status).await.is_ok() {
+                eprintln!("{}", m.already_running);
+                return Ok(());
             }
-        } else {
-            println!("Kafhe no está en ejecución.");
+            let _ = std::fs::remove_file(&path);
         }
-        return Ok(());
     }
 
-    let sock_path = socket_path();
-    if sock_path.exists() {
-        if send_ipc_command("STATUS").await.is_ok() {
-            eprintln!("Kafhe ya está corriendo en la bandeja del sistema.");
-            return Ok(());
+    let mut listener = {
+        #[cfg(target_os = "linux")]
+        {
+            PlatformDaemonListener::new(path.to_string_lossy().into_owned())?
         }
-        let _ = std::fs::remove_file(&sock_path);
-    }
-
-    let listener = UnixListener::bind(&sock_path)?;
+        #[cfg(target_os = "windows")]
+        {
+            PlatformDaemonListener::new(path.to_string_lossy().into_owned())
+        }
+    };
     let mut timer = Timer::new();
     let mut inhibitor = SleepInhibitor::new().await?;
 
-    let (tx, mut rx) = mpsc::unbounded_channel::<TrayCommand>();
-    let tx_for_dialog = tx.clone();
+    let (tx, mut rx) = mpsc::unbounded_channel::<Command>();
 
-    let tray_service = TrayService::new(KafheTray {
-        active: false,
-        status_label: timer.status_text(),
-        tx,
-    });
-
-    let tray_handle = tray_service.handle();
-    tray_service.spawn();
+    #[cfg(target_os = "linux")]
+    let tray_handle = {
+        let autostart: Box<dyn Autostart> = Box::new(DesktopAutostart::new(
+            std::env::current_exe()?.to_string_lossy().into_owned(),
+        ));
+        let tray_service = ksni::TrayService::new(KafheTray::new(tx.clone(), autostart));
+        let tray_handle = tray_service.handle();
+        tray_service.spawn();
+        tray_handle
+    };
 
     let mut ticker = tokio::time::interval(Duration::from_secs(1));
 
@@ -126,24 +98,24 @@ async fn main() -> Result<()> {
         tokio::select! {
             Some(cmd) = rx.recv() => {
                 match cmd {
-                    TrayCommand::StartMinutes(mins) => {
+                    Command::StartMinutes(mins) => {
                         timer.start_minutes(mins);
                         let _ = inhibitor.lock().await;
                     }
-                    TrayCommand::StartIndefinite => {
+                    Command::StartIndefinite => {
                         timer.start_indefinite();
                         let _ = inhibitor.lock().await;
                     }
-                    TrayCommand::AskCustomTime => {
-                        let tx_clone = tx_for_dialog.clone();
+                    Command::AskCustomTime => {
+                        let tx_clone = tx.clone();
                         tokio::spawn(async move {
                             let output = tokio::process::Command::new("kdialog")
                                 .args([
                                     "--title",
-                                    "Kafhe",
+                                    messages().kdialog_title,
                                     "--inputbox",
-                                    "Minutos a bloquear (máx. 10080 = 1 semana):",
-                                    "45",
+                                    messages().kdialog_inputbox,
+                                    messages().kdialog_default,
                                 ])
                                 .output()
                                 .await;
@@ -155,49 +127,66 @@ async fn main() -> Result<()> {
                                 if let Ok(mins) = text.trim().parse::<u32>()
                                     && mins > 0
                                 {
-                                    let _ = tx_clone.send(TrayCommand::StartMinutes(mins));
+                                    let _ = tx_clone.send(Command::StartMinutes(mins));
                                 }
                             }
                         });
                     }
-                    TrayCommand::Stop => {
+                    Command::Stop => {
                         timer.stop();
                         inhibitor.unlock();
                     }
-                    TrayCommand::Quit => {
+                    Command::Quit => {
                         inhibitor.unlock();
                         break;
                     }
+                    Command::Status => {}
                 }
                 sync_tray(&tray_handle, &timer);
             }
 
-            Ok((mut stream, _)) = listener.accept() => {
-                let mut reader = BufReader::new(&mut stream);
+            Ok(mut stream) = listener.accept() => {
                 let mut line = String::new();
-                if reader.read_line(&mut line).await.is_ok() {
+                if stream.read_line(&mut line).await.is_ok() {
                     let msg = line.trim();
                     let mut should_quit = false;
 
-                    if let Some(mins_str) = msg.strip_prefix("MINS:") {
-                        if let Ok(mins) = mins_str.parse::<u32>() {
-                            timer.start_minutes(mins);
-                            let _ = inhibitor.lock().await;
+                    if let Some(cmd) = parse_ipc_message(msg) {
+                        match cmd {
+                            Command::StartMinutes(mins) => {
+                                timer.start_minutes(mins);
+                                let _ = inhibitor.lock().await;
+                            }
+                            Command::StartIndefinite => {
+                                timer.start_indefinite();
+                                let _ = inhibitor.lock().await;
+                            }
+                            Command::AskCustomTime => {
+                                // No se soporta diálogo kdialog vía IPC
+                            }
+                            Command::Stop => {
+                                timer.stop();
+                                inhibitor.unlock();
+                            }
+                            Command::Quit => {
+                                inhibitor.unlock();
+                                should_quit = true;
+                            }
+                            Command::Status => {}
                         }
-                    } else if msg == "INDEFINITE" {
-                        timer.start_indefinite();
-                        let _ = inhibitor.lock().await;
-                    } else if msg == "STOP" {
-                        timer.stop();
-                        inhibitor.unlock();
-                    } else if msg == "QUIT" {
-                        inhibitor.unlock();
-                        should_quit = true;
                     }
 
                     sync_tray(&tray_handle, &timer);
-                    let reply = format!("Kafhe -> {}\n", timer.status_text());
-                    let _ = stream.write_all(reply.as_bytes()).await;
+                    let status = timer_status_text(
+                        timer.mode,
+                        timer.weeks,
+                        timer.days,
+                        timer.hours,
+                        timer.minutes,
+                        timer.seconds,
+                    );
+                    let reply = m.ipc_reply.replace("{status}", &status);
+                    let _ = stream.write_all(format!("{reply}\n").as_bytes()).await;
 
                     if should_quit {
                         break;
@@ -206,7 +195,7 @@ async fn main() -> Result<()> {
             }
 
             _ = ticker.tick() => {
-                if timer.mode == TimerMode::Countdown {
+                if timer.mode == core::timer::TimerMode::Countdown {
                     if timer.tick() {
                         inhibitor.unlock();
                     }
@@ -216,16 +205,85 @@ async fn main() -> Result<()> {
         }
     }
 
-    let _ = std::fs::remove_file(&sock_path);
+    #[cfg(target_os = "linux")]
+    {
+        let _ = std::fs::remove_file(&path);
+    }
     Ok(())
 }
 
+fn parse_ipc_message(msg: &str) -> Option<Command> {
+    let msg = msg.trim();
+    if let Some(rest) = msg.strip_prefix("MINS:")
+        && let Ok(mins) = rest.parse::<u32>()
+    {
+        return Some(Command::StartMinutes(mins));
+    }
+    match msg {
+        "INDEFINITE" => Some(Command::StartIndefinite),
+        "STOP" => Some(Command::Stop),
+        "QUIT" => Some(Command::Quit),
+        "STATUS" => Some(Command::Status),
+        _ => None,
+    }
+}
+
+#[cfg(target_os = "linux")]
 fn sync_tray(handle: &ksni::Handle<KafheTray>, timer: &Timer) {
-    let active = timer.mode != TimerMode::Inactive;
-    let label = timer.status_text();
+    let active = timer.is_active();
+    let status = timer_status_text(
+        timer.mode,
+        timer.weeks,
+        timer.days,
+        timer.hours,
+        timer.minutes,
+        timer.seconds,
+    );
 
     handle.update(move |tray| {
         tray.active = active;
-        tray.status_label = label;
+        tray.status_label = status.clone();
     });
+}
+
+#[cfg(target_os = "windows")]
+fn sync_tray(_handle: &(), _timer: &Timer) {}
+
+#[tokio::main]
+async fn main() -> Result<()> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let action = cli::parse_args(&args);
+
+    match action {
+        CliAction::Daemon => run_daemon().await,
+        CliAction::Command(cmd) => {
+            if let Ok(resp) = send_ipc_command(&cmd).await {
+                println!("{resp}");
+                return Ok(());
+            }
+
+            // Si no hay daemon y se pide un temporizador, arrancar en segundo plano
+            if matches!(cmd, Command::StartMinutes(_) | Command::StartIndefinite) {
+                let exe = std::env::current_exe()?;
+                std::process::Command::new(exe)
+                    .stdin(std::process::Stdio::null())
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .spawn()?;
+
+                for _ in 0..20 {
+                    tokio::time::sleep(Duration::from_millis(50)).await;
+                    if let Ok(resp) = send_ipc_command(&cmd).await {
+                        println!("{resp}");
+                        return Ok(());
+                    }
+                }
+            } else {
+                let m = messages();
+                println!("{}", m.not_running);
+            }
+            Ok(())
+        }
+        CliAction::SelfManage(action) => run_self_manage(action).await,
+    }
 }

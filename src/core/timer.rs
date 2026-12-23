@@ -1,4 +1,6 @@
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// Máquina de estados de cuenta regresiva, límites y formateo.
+/// 100% agnóstico al SO.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TimerMode {
     Inactive,
     Indefinite,
@@ -100,27 +102,61 @@ impl Timer {
         true
     }
 
-    pub fn status_text(&self) -> String {
-        match self.mode {
-            TimerMode::Inactive => "Inactivo".to_string(),
-            TimerMode::Indefinite => "Activo: Indefinido".to_string(),
-            TimerMode::Countdown => {
-                if self.weeks > 0 {
-                    format!(
-                        "{}w {}d {:02}:{:02}:{:02}",
-                        self.weeks, self.days, self.hours, self.minutes, self.seconds
-                    )
-                } else if self.days > 0 {
-                    format!(
-                        "{}d {:02}:{:02}:{:02}",
-                        self.days, self.hours, self.minutes, self.seconds
-                    )
-                } else if self.hours > 0 {
-                    format!("{:02}:{:02}:{:02}", self.hours, self.minutes, self.seconds)
-                } else {
-                    format!("{:02}:{:02}", self.minutes, self.seconds)
-                }
-            }
+    pub fn is_active(&self) -> bool {
+        self.mode != TimerMode::Inactive
+    }
+}
+
+impl Default for Timer {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clamps_to_max_minutes() {
+        let mut t = Timer::new();
+        t.start_minutes(u32::MAX);
+        assert_eq!(t.mode, TimerMode::Countdown);
+        assert_eq!(t.weeks, 1);
+        assert_eq!(t.days, 0);
+        assert_eq!(t.hours, 0);
+        assert_eq!(t.minutes, 0);
+    }
+
+    #[test]
+    fn clamps_to_min_minute() {
+        let mut t = Timer::new();
+        t.start_minutes(0);
+        assert_eq!(t.minutes, 1);
+    }
+
+    #[test]
+    fn tick_reaches_zero() {
+        let mut t = Timer::new();
+        t.start_minutes(1);
+        assert!(!t.tick());
+        assert_eq!(t.seconds, 59);
+        assert!(!t.tick());
+        assert_eq!(t.seconds, 58);
+        // Advance to zero
+        for _ in 0..58 {
+            t.tick();
         }
+        assert!(t.tick());
+        assert_eq!(t.mode, TimerMode::Inactive);
+    }
+
+    #[test]
+    fn indefinite_is_active() {
+        let mut t = Timer::new();
+        t.start_indefinite();
+        assert!(t.is_active());
+        t.stop();
+        assert!(!t.is_active());
     }
 }

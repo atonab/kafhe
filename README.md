@@ -1,140 +1,272 @@
 # kafhe
 
-**Native Linux system tray utility and CLI to inhibit system sleep and idle states via systemd-logind D-Bus.**
+**Utilidad nativa multiplataforma para la bandeja del sistema e interfaz de línea de comandos para inhibir la suspensión y el reposo del sistema.**
 
 [![Kafhe CI](https://github.com/atonab/kafhe/actions/workflows/ci.yml/badge.svg)](https://github.com/atonab/kafhe/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/atonab/kafhe?include_prereleases&label=release&color=6f42c1)](https://github.com/atonab/kafhe/releases)
 [![License](https://img.shields.io/github/license/atonab/kafhe?color=4c1)](LICENSE)
 [![Rust](https://img.shields.io/badge/Rust-2024_Edition-000000?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 
-[![D-Bus](https://img.shields.io/badge/D--Bus-systemd--logind-2b5b84?logo=linux&logoColor=white)](https://www.freedesktop.org/wiki/Software/systemd/inhibit/)
+[![Linux](https://img.shields.io/badge/Linux-systemd--logind_D-Bus-2b5b84?logo=linux&logoColor=white)](https://www.freedesktop.org/wiki/Software/systemd/inhibit/)
+[![Windows](https://img.shields.io/badge/Windows-SetThreadExecutionState-0078d6?logo=windows&logoColor=white)](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-setthreadexecutionstate)
 [![Protocol](https://img.shields.io/badge/Tray-StatusNotifierItem-1d99f3?logo=kde&logoColor=white)](https://specifications.freedesktop.org/status-notifier-spec/latest/)
 [![Display](https://img.shields.io/badge/Display-Wayland_%7C_X11-ffbc00?logo=wayland&logoColor=black)](https://wayland.freedesktop.org/)
 
-> Documentation: [English](README.md) · [Español](README.es.md) · [Download](https://github.com/atonab/kafhe/releases/latest) · [Contributing](CONTRIBUTING.md) · [Guía de Contribución](CONTRIBUTING.es.md)
+> Documentación: [Español](README.md) · [English](README.en.md) · [Descargar](https://github.com/atonab/kafhe/releases/latest) · [Guía de Contribución](CONTRIBUTING.md) · [Contributing](CONTRIBUTING.en.md)
 
 [![Download](https://img.shields.io/badge/Download-Latest_Release-2ea44f?logo=github&logoColor=white)](https://github.com/atonab/kafhe/releases/latest)
 
 ---
 
-## Overview
+## Descripción General
 
-`kafhe` is a lightweight, zero-wrapper daemon and command-line tool built in Rust for Linux desktop environments implementing the StatusNotifierItem specification (such as KDE Plasma on Wayland or X11).
+`kafhe` es un demonio ligero y herramienta CLI escrita en Rust para entornos de escritorio Linux y Windows.
 
-Instead of spawning background shell commands, `kafhe` communicates directly with `org.freedesktop.login1.Manager` over D-Bus and holds an `OwnedFd` file descriptor in memory until the timer expires or the lock is manually released.
+En **Linux**, `kafhe` se comunica directamente con `org.freedesktop.login1.Manager` a través de D-Bus (`systemd-logind`) y mantiene en memoria un descriptor de archivo `OwnedFd` hasta que finaliza el temporizador o se libera el bloqueo manualmente.
 
-## Key Features
+En **Windows**, `kafhe` utiliza la API nativa Win32 `SetThreadExecutionState` para inhibir la suspensión y el apagado de la pantalla, gestiona el inicio automático mediante el registro `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` y se controla a través de un canal con nombre (named pipe) `\\.\pipe\kafhe`.
 
-- **Native D-Bus Inhibition:** Blocks `idle:sleep` directly through `systemd-logind` via `zbus` with automatic RAII descriptor cleanup.
-- **System Tray Integration:** Implements StatusNotifierItem via `ksni` with an anti-aliased monochrome icon that adapts to dark and light desktop themes without shifting position on the panel.
-- **Flexible Timers:** Supports indefinite locking and countdown timers up to 7 days (`10,080` minutes) with second-level precision.
-- **Unix Domain Socket IPC:** Control a running tray instance from any terminal or desktop shortcut via `$XDG_RUNTIME_DIR/kafhe.sock`.
-- **Custom Duration Dialog:** Optional interactive input prompt on KDE Plasma via `kdialog`.
+## Características Principales
 
-## Requirements
+- **Inhibición Nativa por D-Bus (Linux):** Bloquea `idle:sleep` directamente a través de `systemd-logind` mediante `zbus` con liberación automática del descriptor por RAII.
+- **Inhibición Nativa Win32 (Windows):** Usa `SetThreadExecutionState` con `ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED`, restaurando el estado al soltar el bloqueo.
+- **Integración con Bandeja del Sistema:** Implementa StatusNotifierItem mediante `ksni` con renderizado monocromático suavizado que se adapta a temas oscuros y claros sin desplazarse en el panel.
+- **Temporizadores Flexibles:** Soporta bloqueo indefinido y cuenta regresiva de hasta 7 días (`10,080` minutos) con precisión de segundos.
+- **IPC Multiplataforma:** Socket Unix (`$XDG_RUNTIME_DIR/kafhe.sock`) en Linux y named pipe (`\\.\pipe\kafhe`) en Windows para controlar el daemon desde cualquier terminal.
+- **Diálogo de Tiempo Personalizado:** Entrada interactiva opcional en KDE Plasma mediante `kdialog` (Linux).
+- **Autogestión Nativa:** `kafhe update` y `kafhe uninstall` actualizan y desinstalan el binario sin scripts remotos.
 
-- Linux distribution running `systemd-logind` and D-Bus.
-- Desktop environment with StatusNotifierItem support (KDE Plasma, COSMIC, GNOME with AppIndicator extension, etc.).
-- `kdialog` (optional, required only when selecting the custom duration dialog from the tray menu).
-- Rust toolchain (`rustc` and `cargo`, edition 2024) when compiling from source.
+## Requisitos
 
-## Installation
+### Linux
 
-### Quick Install (`curl`)
+- Distribución Linux con `systemd-logind` y D-Bus.
+- Entorno de escritorio compatible con StatusNotifierItem (KDE Plasma, COSMIC, GNOME con extensión AppIndicator, etc.).
+- `kdialog` (opcional, necesario únicamente al usar la opción de tiempo personalizado desde el menú de la bandeja).
+- Toolchain de Rust (`rustc` y `cargo`, edición 2024) para compilar desde el código fuente.
 
-Install the latest release binary into `~/.local/bin/kafhe`:
+### Windows
+
+- Windows 10 o superior.
+- PowerShell para los scripts de instalación (`scripts\windows.ps1`).
+- Toolchain de Rust con target `x86_64-pc-windows-gnu` para compilar desde el código fuente.
+
+## Instalación
+
+### Instalación Rápida (`curl` — Linux)
+
+Instala el binario más reciente en `~/.local/bin/kafhe`:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/atonab/kafhe/main/install.sh | sh
 ```
 
-Ensure `~/.local/bin` is included in your shell `PATH`.
+Configura `~/.local/bin` en tu `PATH` según tu shell:
 
-### AppImage
+**Bash** (`~/.bashrc` o `~/.profile`):
 
-Download `kafhe-x86_64.AppImage` from the [Releases](https://github.com/atonab/kafhe/releases/latest) page, grant execution permissions, and run it directly:
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+**Fish** (`~/.config/fish/config.fish`):
+
+```fish
+fish_add_path ~/.local/bin
+```
+
+**Zsh** (`~/.zshrc` o `~/.zprofile`):
+
+```zsh
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+### Instalación en Windows (PowerShell)
+
+Ejecuta el orquestador de PowerShell:
+
+```powershell
+Set-ExecutionPolicy -ExecutionPolicy Bypass -Scope Process -Force
+& ".\scripts\windows.ps1" install
+```
+
+Esto instala `kafhe.exe` en `%LOCALAPPDATA%\kafhe\kafhe.exe` y lo añade al `PATH` de usuario si no está presente.
+
+### Actualización (`kafhe update`)
+
+Actualiza la instalación de forma nativa:
+
+```bash
+kafhe update
+```
+
+En Windows también puedes usar:
+
+```powershell
+& ".\scripts\windows.ps1" update
+```
+
+### Desinstalación (`kafhe uninstall`)
+
+Cierra la instancia activa, elimina el binario y borra la entrada de inicio automático si existe:
+
+```bash
+kafhe uninstall
+```
+
+En Windows también puedes usar:
+
+```powershell
+& ".\scripts\windows.ps1" uninstall
+```
+
+### AppImage (Linux)
+
+Descarga `kafhe-x86_64.AppImage` desde la página de [Releases](https://github.com/atonab/kafhe/releases/latest), dale permisos de ejecución y ábrelo directamente:
 
 ```bash
 chmod +x kafhe-x86_64.AppImage
 ./kafhe-x86_64.AppImage
 ```
 
-### Precompiled Binary
+### Binario Precompilado
 
-Download `kafhe-linux-x86_64` from the [Releases](https://github.com/atonab/kafhe/releases/latest) page and place it in your `PATH`:
+Descarga el binario correspondiente desde la página de [Releases](https://github.com/atonab/kafhe/releases/latest) y colócalo en tu `PATH`:
+
+**Linux:**
 
 ```bash
 chmod +x kafhe-linux-x86_64
 install -Dm755 kafhe-linux-x86_64 ~/.local/bin/kafhe
 ```
 
-### Build from Source
+**Windows:**
+
+```powershell
+# Coloca kafhe-windows-x86_64.exe en un directorio de tu PATH
+```
+
+### Compilar desde Código Fuente
 
 ```bash
-git clone [https://github.com/atonab/kafhe.git](https://github.com/atonab/kafhe.git)
+git clone https://github.com/atonab/kafhe.git
 cd kafhe
 cargo build --release --locked
+```
+
+**Linux:**
+
+```bash
 install -Dm755 target/release/kafhe ~/.local/bin/kafhe
 ```
 
-## Usage
+**Windows:**
 
-### System Tray Daemon
+```powershell
+# Copia target/release/kafhe.exe a un directorio de tu PATH
+```
 
-Start `kafhe` without arguments to initialize the background daemon and register the tray icon:
+## Uso
+
+### Demonio en Bandeja del Sistema
+
+Ejecuta `kafhe` sin argumentos para iniciar el servicio en segundo plano y registrar el icono en la bandeja:
 
 ```bash
 kafhe
 ```
 
-- **Left-click** on the tray icon toggles indefinite inhibition on or off.
-- **Right-click** opens the context menu with status readout, preset durations, custom time prompt, and release controls.
+- **Clic izquierdo** sobre el icono alterna el bloqueo indefinido entre activo e inactivo.
+- **Clic derecho** despliega el menú contextual con el estado actual, intervalos predefinidos, tiempo personalizado y liberación del bloqueo.
 
-### Command-Line Interface
+### Interfaz de Línea de Comandos
 
-Subsequent CLI invocations send commands to the active daemon over `$XDG_RUNTIME_DIR/kafhe.sock`. If no instance is running when a timer or indefinite lock is requested, `kafhe` spawns automatically in the background.
+Las ejecuciones posteriores envían instrucciones a la instancia activa mediante IPC (socket Unix en Linux, named pipe en Windows). Si no hay ninguna instancia abierta al solicitar un temporizador o bloqueo indefinido, `kafhe` se inicia automáticamente en segundo plano.
 
 ```bash
-# Block sleep for a specific duration (defaults to minutes if unit is omitted)
+# Bloquear suspensión por un tiempo determinado (por defecto en minutos si se omite la unidad)
 kafhe 30
 kafhe 45 mins
-kafhe 2 hours
-kafhe 1 day
-kafhe 1 week
+kafhe 2 horas
+kafhe 1 dia
+kafhe 1 semana
 
-# Block sleep indefinitely
-kafhe indefinite
+# Bloquear suspensión de forma indefinida
+kafhe indefinite | kafhe indefinido | kafhe on | kafhe activar
 
-# Query current timer and lock state
-kafhe status
+# Consultar el estado actual del temporizador y bloqueo
+kafhe status | kafhe estado
 
-# Release the sleep lock while keeping the tray icon running
-kafhe stop
+# Liberar el bloqueo manteniendo activo el icono en la bandeja
+kafhe stop | kafhe detener | kafhe off | kafhe desactivar
 
-# Release the sleep lock and terminate the daemon
-kafhe quit
+# Liberar el bloqueo y cerrar el demonio por completo
+kafhe quit | kafhe salir
+
+# Buscar actualizaciones e instalar el último release
+kafhe update | kafhe actualizar
+
+# Detener el demonio, eliminar el binario y borrar la entrada de inicio automático
+kafhe uninstall | kafhe desinstalar
 ```
 
-Verify active system locks at any time via `systemd`:
+Puedes verificar los bloqueos activos del sistema en cualquier momento con:
 
 ```bash
 systemd-inhibit --list
 ```
 
-## Project Architecture
+## Arquitectura del Proyecto
 
 ```text
 src/
-├── main.rs       # Tokio async runtime, Unix socket IPC server, and 1-second ticker
-├── timer.rs      # Countdown state machine, clamping, and duration formatter
-├── inhibitor.rs  # D-Bus proxy to org.freedesktop.login1.Manager and OwnedFd lifecycle
-└── tray.rs       # StatusNotifierItem implementation and ARGB32 icon rendering
+├── main.rs       # Bootstrap mínimo, despacho CLI/daemon, códigos de salida
+├── core/         # Dominio puro agnóstico al SO
+│   ├── error.rs  # Errores de dominio explícitos
+│   ├── timer.rs  # Máquina de estados de cuenta regresiva, límites, formateo
+│   ├── command.rs# Enum de comandos compartido (CLI, IPC, bandeja)
+│   └── ports.rs  # Rasgos Inhibitor, Autostart, IpcTransport, DaemonListener, IpcStream
+├── platform/     # Código específico del SO únicamente
+│   ├── mod.rs    # Re-exporta adaptadores según el SO
+│   ├── linux/    # systemd-logind (zbus + OwnedFd), autostart .desktop, socket Unix
+│   └── windows/  # SetThreadExecutionState, registro HKCU\...\Run, named pipe
+├── cli/          # Despacho y parseo de CLI
+│   ├── mod.rs
+│   └── self_manage.rs  # kafhe update / kafhe uninstall nativos
+├── tray/         # Bandeja del sistema StatusNotifierItem (Linux)
+│   ├── mod.rs    # KafheTray e implementación ksni::Tray
+│   ├── icon.rs   # Renderizado ARGB32 y detección de tema claro/oscuro
+│   └── menu.rs   # Menú contextual construido con i18n
+└── i18n/         # Localización
+    ├── mod.rs    # Detección de locale (es por defecto, en secundario)
+    ├── es.rs     # Cadenas en español
+    └── en.rs     # Cadenas en inglés
 ```
 
-## Contributing
+```text
+scripts/
+├── install.sh           # Selector ligero de SO (Linux o PowerShell para Windows)
+├── linux.sh             # Orquestador Linux (install/update/uninstall)
+├── linux/
+│   ├── install.sh       # Instalador Linux
+│   ├── update.sh        # Actualizador Linux
+│   └── uninstall.sh     # Desinstalador Linux
+├── windows.ps1          # Orquestador Windows (PowerShell)
+├── windows/
+│   ├── install.ps1      # Instalador Windows
+│   ├── update.ps1       # Actualizador Windows
+│   └── uninstall.ps1    # Desinstalador Windows
+└── locales/
+    ├── es.sh            # Mensajes en español (shell)
+    ├── en.sh            # Mensajes en inglés (shell)
+    ├── es.ps1           # Mensajes en español (PowerShell)
+    └── en.ps1           # Mensajes en inglés (PowerShell)
+```
 
-Contributions are welcome. Please review [CONTRIBUTING.md](CONTRIBUTING.md) (or [CONTRIBUTING.es.md](CONTRIBUTING.es.md) in Spanish) before opening a pull request.
+## Contribución
 
-## License
+Las contribuciones son bienvenidas. Revisa [CONTRIBUTING.md](CONTRIBUTING.md) (o [CONTRIBUTING.en.md](CONTRIBUTING.en.md) en inglés) antes de enviar un pull request.
 
-This project is licensed under the [MIT License](LICENSE).
+## Licencia
+
+Este proyecto está licenciado bajo la [Licencia MIT](LICENSE).

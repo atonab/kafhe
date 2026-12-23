@@ -1,46 +1,54 @@
-# Contributing to kafhe
+# Guía de Contribución para kafhe
 
-> Documentation: [English](README.md) · [Español](README.es.md) · [Contributing](CONTRIBUTING.md) · [Guía de Contribución](CONTRIBUTING.es.md)
+> Documentación: [English](CONTRIBUTING.en.md) · [Español](CONTRIBUTING.md) · [README](README.md) · [README en inglés](README.en.md)
 
-Contributions, bug reports, and architectural improvements are welcome. Please review the guidelines below before submitting changes.
+Las contribuciones, reportes de errores y mejoras de arquitectura son bienvenidas. Revisa los siguientes lineamientos antes de enviar cambios.
 
-## Development Setup
+## Entorno de Desarrollo
 
-1. Ensure you have a working Rust toolchain (`rustc` and `cargo`, edition 2024) installed on a Linux environment running `systemd` and D-Bus.
-2. Fork the repository and create a feature or fix branch from `main`:
+1. Asegúrate de contar con el toolchain de Rust (`rustc` y `cargo`, edición 2024) instalado en un entorno Linux con `systemd` y D-Bus.
+2. Haz un fork del repositorio y crea una rama desde `main` para tu cambio o corrección:
 
    ```bash
-   git checkout -b fix/short-description
+   git checkout -b fix/descripcion-corta
    ```
 
-## Code Standards
+## Estándares de Código
 
-- **Formatting:** All Rust code must be formatted using `cargo fmt --all`.
-- **Linting:** Resolve all compiler warnings and ensure `cargo clippy --all-targets -- -D warnings` passes without errors.
-- **Dependencies:** Keep external crates to a minimum. Avoid introducing heavy GUI toolkits or unnecessary runtime overhead.
-- **Modularity:** Maintain strict separation between timer state (`src/timer.rs`), D-Bus system calls (`src/inhibitor.rs`), IPC orchestration (`src/main.rs`), and tray presentation (`src/tray.rs`).
+- **Formato:** Todo el código en Rust debe estar formateado mediante `cargo fmt --all`.
+- **Análisis Estático:** Resuelve todas las advertencias del compilador y verifica que `cargo clippy --all-targets -- -D warnings` ejecute sin errores.
+- **Dependencias:** Mantén las dependencias externas al mínimo. Evita introducir toolkits gráficos pesados o sobrecarga innecesaria en tiempo de ejecución.
+- **Modularidad:** Mantén la separación estricta entre el estado del temporizador (`src/core/timer.rs`), las llamadas D-Bus del sistema (`src/platform/linux/inhibitor.rs`), la orquestación IPC (`src/main.rs`), la presentación en bandeja (`src/tray/`) y los adaptadores específicos de Windows (`src/platform/windows/`).
+- **Cero texto hardcodeado:** Prohibido escribir texto visible al usuario fuera de `src/i18n/` (para Rust) y `scripts/locales/` (para scripts). Español (`es`) es el idioma oficial y por defecto; inglés (`en`) es secundario.
 
-## Verification
+## Verificación
 
-Before submitting a pull request, verify:
+Antes de abrir un pull request, comprueba:
 
-1. Unit tests and compilation:
+1. Pruebas unitarias y compilación:
 
    ```bash
    cargo test --locked
    cargo build --release --locked
    ```
 
-2. D-Bus inhibition lifecycle:
+2. Ciclo de vida de inhibición en D-Bus:
 
    ```bash
    systemd-inhibit --list
    ```
 
-3. Unix socket CLI commands (`kafhe 5 mins`, `kafhe status`, `kafhe stop`, `kafhe quit`).
+3. Comunicación CLI por socket Unix (`kafhe 5 mins`, `kafhe status`, `kafhe stop`, `kafhe quit`).
+
+4. Sintaxis de scripts de shell y PowerShell:
+
+   ```bash
+   sh -n scripts/linux.sh scripts/linux/*.sh scripts/locales/*.sh
+   pwsh -NoProfile -File scripts/windows.ps1 -Command "install"  # Windows (opcional)
+   ```
 
 ## Pull Requests
 
-- Keep pull requests focused on a single issue or feature.
-- Write clear, concise commit messages describing what changed and why.
-- By submitting a contribution, you agree that your changes will be licensed under the [MIT License](LICENSE).
+- Mantén cada pull request enfocado en un único problema o funcionalidad.
+- Redacta mensajes de commit claros y concisos describiendo qué cambió y por qué.
+- Al enviar una contribución, aceptas que tus cambios queden licenciados bajo la [Licencia MIT](LICENSE).

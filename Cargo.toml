@@ -1,10 +1,26 @@
 [package]
 name = "kafhe"
-version = "1.2.0"
+version = "2.0.0"
 edition = "2024"
 
 [dependencies]
 anyhow = "1.0"
-ksni = "0.2"
+async-trait = "0.1"
+ksni = { version = "0.2", optional = true }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+serde_json = "1"
+sha2 = "0.10"
+thiserror = "1.0"
 tokio = { version = "1.40", features = ["full"] }
 zbus = { version = "4.4", default-features = false, features = ["tokio"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+ksni = { version = "0.2" }
+
+[target.'cfg(windows)'.dependencies]
+# Windows usa llamadas FFI nativas a Win32 (kernel32, advapi32) declaradas
+# directamente en src/platform/windows/; no se requieren crates adicionales.
+
+[features]
+default = []
+tray = ["dep:ksni"]
