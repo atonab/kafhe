@@ -112,6 +112,13 @@ pub async fn update() -> KafheResult<()> {
 
     fs::write(&tmp, &bytes).map_err(KafheError::Io)?;
 
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o755))
+            .map_err(KafheError::Io)?;
+    }
+
     // Cerrar la instancia activa vía IPC antes de reemplazar
     #[cfg(target_os = "linux")]
     {

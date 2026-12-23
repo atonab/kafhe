@@ -26,16 +26,26 @@ pub fn parse_args(args: &[String]) -> CliAction {
         return CliAction::Daemon;
     }
 
-    match args[0].to_lowercase().as_str() {
-        "update" | "actualizar" => CliAction::SelfManage(SelfManageCommand::Update),
-        "uninstall" | "desinstalar" => CliAction::SelfManage(SelfManageCommand::Uninstall),
-        first => match parse_timer_or_control(first, args.get(1)) {
-            Some(cmd) => CliAction::Command(cmd),
-            None => {
-                let m = i18n::messages();
-                eprintln!("{}", m.usage);
-                std::process::exit(1);
-            }
+    match args[0].as_str() {
+        "-v" | "-V" | "--version" | "version" | "versión" => {
+            let m = i18n::messages();
+            println!(
+                "{}",
+                m.version.replace("{version}", env!("CARGO_PKG_VERSION"))
+            );
+            std::process::exit(0);
+        }
+        _ => match args[0].to_lowercase().as_str() {
+            "update" | "actualizar" => CliAction::SelfManage(SelfManageCommand::Update),
+            "uninstall" | "desinstalar" => CliAction::SelfManage(SelfManageCommand::Uninstall),
+            first => match parse_timer_or_control(first, args.get(1)) {
+                Some(cmd) => CliAction::Command(cmd),
+                None => {
+                    let m = i18n::messages();
+                    eprintln!("{}", m.usage);
+                    std::process::exit(1);
+                }
+            },
         },
     }
 }

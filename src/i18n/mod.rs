@@ -15,6 +15,7 @@ pub struct Messages {
     pub usage: &'static str,
     pub not_running: &'static str,
     pub already_running: &'static str,
+    pub version: &'static str,
     // Tray
     pub tray_title: &'static str,
     pub tray_status_active: &'static str,

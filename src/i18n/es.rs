@@ -6,6 +6,7 @@ pub const ES: Messages = Messages {
     usage: "Uso: kafhe [minutos | X mins | X horas | indefinido | stop | status | quit | update | uninstall]",
     not_running: "Kafhe no está en ejecución.",
     already_running: "Kafhe ya está corriendo en la bandeja del sistema.",
+    version: "kafhe {version}",
     // Tray
     tray_title: "Kafhe",
     tray_status_active: "Activo",

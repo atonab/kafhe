@@ -7,6 +7,7 @@ pub const EN: Messages = Messages {
     usage: "Usage: kafhe [minutes | X mins | X hours | indefinite | stop | status | quit | update | uninstall]",
     not_running: "Kafhe is not running.",
     already_running: "Kafhe is already running in the system tray.",
+    version: "kafhe {version}",
     // Tray
     tray_status_active: "Active",
     tray_status_inactive: "Inactive",

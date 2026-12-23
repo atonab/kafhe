@@ -13,6 +13,12 @@ TMP_DIR="$(mktemp -d)"
 
 trap 'rm -rf "${TMP_DIR}"' EXIT
 
+# Obtener la versión actual si el binario ya existe (antes de cargar locale
+# para que CURRENT_VERSION esté disponible al interpolar MSG_ALREADY_INSTALLED).
+if [ -x "${TARGET}" ]; then
+    CURRENT_VERSION="$("${TARGET}" --version 2>/dev/null || echo "")"
+fi
+
 # Cargar locale con set +u para evitar errores de variable no definida
 # si los mensajes interpolan variables definidas más abajo.
 LOCALE_FILE="${LOCALE_SRC:-$(dirname "$0")/../locales/${LANG_CODE:-es}.sh}"
