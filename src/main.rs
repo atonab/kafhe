@@ -13,10 +13,14 @@ use tokio::sync::mpsc;
 
 use cli::{CliAction, SelfManageCommand};
 use core::command::Command;
-use core::ports::{Autostart, DaemonListener, IpcTransport};
+#[cfg(target_os = "linux")]
+use core::ports::Autostart;
+use core::ports::{DaemonListener, IpcTransport};
 use core::timer::Timer;
 use i18n::{messages, timer_status_text};
-use platform::{DesktopAutostart, PlatformDaemonListener, PlatformIpcTransport, SleepInhibitor};
+#[cfg(target_os = "linux")]
+use platform::DesktopAutostart;
+use platform::{PlatformDaemonListener, PlatformIpcTransport, SleepInhibitor};
 
 #[cfg(target_os = "linux")]
 use ksni::Handle as KsniHandle;
@@ -96,7 +100,7 @@ async fn run_daemon() -> Result<()> {
         tray_handle
     };
     #[cfg(target_os = "windows")]
-    let tray_handle: () = ();
+    let _tray_handle: () = ();
 
     let mut ticker = tokio::time::interval(Duration::from_secs(1));
 
@@ -256,6 +260,7 @@ fn sync_tray(handle: &KsniHandle<KafheTray>, timer: &Timer) {
 }
 
 #[cfg(target_os = "windows")]
+#[allow(dead_code)]
 fn sync_tray(_handle: &(), _timer: &Timer) {}
 
 #[tokio::main]

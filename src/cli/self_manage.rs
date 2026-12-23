@@ -139,13 +139,12 @@ pub async fn update() -> KafheResult<()> {
 pub async fn uninstall() -> KafheResult<()> {
     let m = i18n::messages();
     let exe = std::env::current_exe().map_err(KafheError::Io)?;
-    let exe_dir = exe
-        .parent()
-        .ok_or_else(|| KafheError::Uninstall(m.err_uninstall_no_bin_dir.to_string()))?;
-
     // Cerrar la instancia activa vía IPC
     #[cfg(target_os = "linux")]
     {
+        let exe_dir = exe
+            .parent()
+            .ok_or_else(|| KafheError::Uninstall(m.err_uninstall_no_bin_dir.to_string()))?;
         let sock_path = exe_dir.join("kafhe.sock");
         let _ = PlatformIpcTransport::new(sock_path)
             .send(&crate::core::command::Command::Quit)

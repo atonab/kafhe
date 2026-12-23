@@ -6,6 +6,9 @@ pub mod autostart;
 pub mod inhibitor;
 pub mod ipc;
 
+#[allow(unused_imports)]
 pub use autostart::DesktopAutostart;
+#[allow(unused_imports)]
 pub use inhibitor::SleepInhibitor;
+#[allow(unused_imports)]
 pub use ipc::{NamedPipeIpc, NamedPipeListener};

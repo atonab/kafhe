@@ -14,7 +14,6 @@ const KEY_READ: u32 = 0x00020019;
 const KEY_WRITE: u32 = 0x00020006;
 const REG_SZ: u32 = 1;
 const ERROR_SUCCESS: u32 = 0;
-const ERROR_FILE_NOT_FOUND: u32 = 2;
 
 #[link(name = "advapi32", kind = "dylib")]
 unsafe extern "system" {

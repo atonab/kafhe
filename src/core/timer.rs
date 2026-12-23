@@ -102,6 +102,7 @@ impl Timer {
         true
     }
 
+    #[cfg_attr(target_os = "windows", allow(dead_code))]
     pub fn is_active(&self) -> bool {
         self.mode != TimerMode::Inactive
     }

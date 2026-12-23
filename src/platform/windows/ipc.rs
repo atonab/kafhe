@@ -1,5 +1,6 @@
-use std::io::{self, Write};
-use std::os::windows::io::{AsRawHandle, FromRawHandle, RawHandle};
+use std::io;
+use std::os::windows::ffi::OsStrExt;
+use std::os::windows::io::{AsRawHandle, RawHandle};
 use std::path::PathBuf;
 use std::ptr;
 
@@ -7,21 +8,17 @@ use crate::core::command::Command;
 use crate::core::error::KafheResult;
 use crate::core::ports::{DaemonListener, IpcStream, IpcTransport};
 
-const PIPE_NAME: &str = r"\\.\pipe\kafhe";
 const PIPE_BUFFER_SIZE: u32 = 4096;
 
 const GENERIC_READ: u32 = 0x80000000;
 const GENERIC_WRITE: u32 = 0x40000000;
 const OPEN_EXISTING: u32 = 3;
 const FILE_FLAG_OVERLAPPED: u32 = 0x40000000;
-const SECURITY_ATTRIBUTES_SIZE: u32 = 12;
 const PIPE_ACCESS_DUPLEX: u32 = 0x00000003;
 const PIPE_TYPE_MESSAGE: u32 = 0x00000004;
 const PIPE_READMODE_MESSAGE: u32 = 0x00000002;
 const PIPE_WAIT: u32 = 0x00000000;
 const ERROR_PIPE_BUSY: u32 = 231;
-const ERROR_NO_DATA: u32 = 234;
-const ERROR_MORE_DATA: u32 = 234;
 const INVALID_HANDLE_VALUE: RawHandle = -1isize as RawHandle;
 
 #[link(name = "kernel32", kind = "dylib")]
@@ -67,19 +64,26 @@ unsafe extern "system" {
 
 /// Transporte IPC cliente para Windows (named pipe).
 pub struct NamedPipeIpc {
-    pipe_name: String,
+    pipe_name: PathBuf,
 }
 
 impl NamedPipeIpc {
-    pub fn new(pipe_name: String) -> Self {
-        Self { pipe_name }
+    pub fn new(pipe_name: impl Into<PathBuf>) -> Self {
+        Self {
+            pipe_name: pipe_name.into(),
+        }
     }
 }
 
 #[async_trait::async_trait]
 impl IpcTransport for NamedPipeIpc {
     async fn send(&self, cmd: &Command) -> KafheResult<String> {
-        let wide: Vec<u16> = self.pipe_name.encode_utf16().chain(Some(0)).collect();
+        let wide: Vec<u16> = self
+            .pipe_name
+            .as_os_str()
+            .encode_wide()
+            .chain(Some(0))
+            .collect();
         let handle = unsafe {
             CreateFileW(
                 wide.as_ptr(),
@@ -140,19 +144,26 @@ impl IpcTransport for NamedPipeIpc {
 
 /// Servidor de escucha de IPC para Windows (named pipe).
 pub struct NamedPipeListener {
-    pipe_name: String,
+    pipe_name: PathBuf,
 }
 
 impl NamedPipeListener {
-    pub fn new(pipe_name: String) -> Self {
-        Self { pipe_name }
+    pub fn new(pipe_name: impl Into<PathBuf>) -> Self {
+        Self {
+            pipe_name: pipe_name.into(),
+        }
     }
 }
 
 #[async_trait::async_trait]
 impl DaemonListener for NamedPipeListener {
     async fn accept(&mut self) -> KafheResult<Box<dyn IpcStream>> {
-        let wide: Vec<u16> = self.pipe_name.encode_utf16().chain(Some(0)).collect();
+        let wide: Vec<u16> = self
+            .pipe_name
+            .as_os_str()
+            .encode_wide()
+            .chain(Some(0))
+            .collect();
         let handle = unsafe {
             CreateNamedPipeW(
                 wide.as_ptr(),
@@ -167,7 +178,7 @@ impl DaemonListener for NamedPipeListener {
         };
         if handle == INVALID_HANDLE_VALUE {
             return Err(crate::core::error::KafheError::IpcConnect(
-                self.pipe_name.clone(),
+                self.pipe_name.to_string_lossy().into_owned(),
             ));
         }
 
@@ -187,10 +198,18 @@ impl DaemonListener for NamedPipeListener {
 }
 
 /// Flujo de IPC bidireccional sobre named pipe de Windows.
+///
+/// El handle se guarda como `RawHandle` (alias de `isize` en Windows), que es
+/// `Send + Sync` porque es un tipo primitivo. El `Drop` cierra el handle una
+/// sola vez, por lo que mover el struct entre hilos es seguro.
 pub struct NamedPipeStream {
     handle: RawHandle,
 }
 
+unsafe impl Send for NamedPipeStream {}
+unsafe impl Sync for NamedPipeStream {}
+
+#[async_trait::async_trait]
 impl IpcStream for NamedPipeStream {
     async fn write_all(&mut self, buf: &[u8]) -> KafheResult<()> {
         let mut written: u32 = 0;
